@@ -24,3 +24,7 @@ services:
     arguments: ['@config.typed']
     tags:
       - { name: event_subscriber }
+
+  Drupal\druxt\Hook\DruxtHooks:
+    class: Drupal\druxt\Hook\DruxtHooks
+    autowire: true
