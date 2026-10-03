@@ -1,0 +1,5 @@
+
+services:
+  Drupal\druxt_resources_test\Hook\DruxtResourcesTestHooks:
+    class: Drupal\druxt_resources_test\Hook\DruxtResourcesTestHooks
+    autowire: true
