@@ -1,29 +1,40 @@
 # Contributing
 
-This document explains how to set up a local development environment, build the site, check coding standards, and run the tests for this extension.
+This guide is for developers working on this extension. Follow it to build a local Drupal site with the extension, check the coding standards and run the tests.
 
 ## Local development
 
-1. Install PHP with SQLite support and Composer
-   - Install Node.js with npm, which the build and the linters use
-2. Clone this repository
-3. Build the website:
+1. Install the following tools:
+   - PHP with SQLite support
+   - Composer
+   - Node.js with npm, for the packages in `package.json`
+   - Make
+2. Clone this repository.
+3. Build the site:
 
    ```bash
    make build
    ```
 
+   The build ends by printing the site URL and a one-time login link.
+
 ## Building website
 
-Building the website assembles the codebase, starts the PHP server and provisions the Drupal website with this extension enabled. These operations are run by the commands of the [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package, which `scripts/eddy-tooling` installs into `vendor/`. CI uses the same commands to build and test this extension.
+The build runs in 3 stages: it assembles the codebase, starts the PHP server and provisions a Drupal site with this extension enabled. The [`drevops/eddy-tooling`](https://github.com/drevops/eddy-tooling) package provides a command for each stage. `scripts/eddy-tooling` installs that package into `vendor/`. CI runs the same commands to build and test this extension.
 
-Never modify `scripts/eddy-tooling`, by hand or with AI: it comes from Eddy as-is, and a scaffold update replaces it with the release's copy. To change what a tooling command does, declare a patch for the package (see [Patching dependencies](#patching-dependencies)).
+Never modify `scripts/eddy-tooling`, by hand or with AI. It comes from Eddy. A scaffold update replaces it with the copy from the new release. To change what a tooling command does, declare a patch for the package, as [Patching dependencies](#patching-dependencies) shows.
 
-The package version is set in `composer.dev.json`. The installer runs Composer only when that version, the patches declared for the package or the contents of a local patch file change, or when one of its commands is missing from `vendor/bin`, so a newer patch release reaches a local checkout once `vendor/` is removed.
+`scripts/eddy-tooling` installs the newest release that the `drevops/eddy-tooling` constraint in `composer.dev.json` allows. It runs Composer again only in these cases:
 
-The resulting codebase is then placed in the `build` directory. The extension files are symlinked into the Drupal site structure. A PHP server that still serves an earlier build is stopped before the codebase is replaced.
+- The constraint changes.
+- The patches declared for the package change, or a local patch file changes.
+- A command of the package is missing from `vendor/bin`.
 
-The `build` command is a wrapper for more granular commands:
+To pick up a newer release that the constraint allows, remove `vendor/` and build again.
+
+The assembled codebase goes in the `build` directory, with the extension's files symlinked into the Drupal site. Before the assemble command replaces an earlier build, it stops the PHP server that serves that build.
+
+The `build` command is a wrapper for 3 commands that each run 1 stage:
 
 ```bash
 make assemble     # Assemble the codebase
@@ -31,15 +42,17 @@ make start        # Start the PHP server
 make provision    # Provision the Drupal website
 ```
 
-The `provision` command is useful for re-installing the Drupal website without re-assembling the codebase.
+To reinstall the Drupal site without assembling the codebase again, run the `provision` command on its own.
 
-The `info` command prints a read-only summary of the environment, such as the PHP, Drupal and Drush versions, the site URL and the database path. The `reset` command stops the development server and removes the `build`, `.logs` and `vendor` directories.
+The `info` command prints a read-only summary of the environment, such as the PHP, Drupal and Drush versions, the site URL and the database path. The `login` command prints a new one-time login link.
+
+The `reset` command stops the development server and removes the `build`, `.logs` and `vendor` directories.
 
 ### Drupal versions
 
-The Drupal version used for the codebase assembly is determined by the `DRUPAL_VERSION` variable and defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
+The `DRUPAL_VERSION` variable sets the Drupal version that the build assembles. It defaults to `extra.eddy.drupal-version` in `composer.dev.json`, the newest Drupal major this extension targets that has a stable release.
 
-You can specify a different version by setting the `DRUPAL_VERSION` environment variable when building the website:
+To build another Drupal version, set `DRUPAL_VERSION` when you run the build:
 
 ```bash
 # Newest stable Drupal 11 release.
@@ -55,9 +68,11 @@ DRUPAL_VERSION=11@beta make build
 DRUPAL_VERSION=12 make build
 ```
 
-The build pins Drupal core to the newest release matching `DRUPAL_VERSION` and prints it. A version with no stable release yet resolves to its newest pre-release. When that release requires a newer PHP than the one running the build, the build stops before it changes anything and says which PHP the release needs.
+The build pins Drupal core to the newest release that matches `DRUPAL_VERSION` and prints that release. A version without a stable release resolves to its newest pre-release.
 
-Every other dependency installs its most stable release that supports that core and the PHP running the build, or the `config.platform.php` that `composer.dev.json` or `composer.json` sets, even when the global Composer configuration sets its own. A dependency falls back to a pre-release or a development branch only when no stable release fits, and the build output lists every dependency installed from a development branch.
+The build resolves its dependencies for 1 PHP version: the `config.platform.php` of `composer.dev.json` or `composer.json` when either sets one, and the PHP that runs the build otherwise. A `config.platform.php` in your global Composer configuration doesn't apply. Before the build changes anything, it checks that PHP version and the PHP that runs the build against the requirement of the Drupal release. When either doesn't meet the requirement, the build stops and names the PHP version that the release requires.
+
+Every other dependency installs its most stable release that supports that core and that PHP version. It installs a pre-release or a development branch only when no stable release fits. The build output lists every dependency from a development branch.
 
 ### Patching dependencies
 
@@ -73,63 +88,60 @@ The build installs [`cweagans/composer-patches`](https://github.com/cweagans/com
 }
 ```
 
-A patch that no longer applies fails the build. Patches declared for `drevops/eddy-tooling` don't reach the build: `scripts/eddy-tooling` applies them when it installs the tooling into `vendor/`.
+A patch that no longer applies fails the build. `scripts/eddy-tooling` applies the patches declared for `drevops/eddy-tooling` when it installs the tooling into `vendor/`, so those patches stay out of the build.
 
-`composer.json` ships with the extension, so composer-patches 2.x on a site that installs the extension applies its patches too. Reference patches declared there by a public URL, since a local `patches/` path doesn't exist on that site.
+`composer.json` ships with the extension, so a site that installs the extension with composer-patches 2.x applies the patches declared there too. That site has no `patches/` directory, so reference each patch in `composer.json` by a public URL.
 
 ### Providing `GITHUB_TOKEN`
 
-To overcome GitHub API rate limits, you may provide a `GITHUB_TOKEN` environment variable with a personal access token. The build passes it to its own Composer commands through `COMPOSER_AUTH`, so the global Composer configuration stays as it is.
+To avoid GitHub API rate limits, set the `GITHUB_TOKEN` environment variable to a GitHub personal access token. The build passes the token to its own Composer commands through `COMPOSER_AUTH` and leaves your global Composer configuration as it is.
 
 ### Provisioning the website
 
-The `provision` command installs the Drupal website from the `standard` profile with the extension (and any `drupal/*` modules and themes in `suggest`) enabled. The profile can be changed by setting the `DRUPAL_PROFILE` environment variable.
+The provision command installs a Drupal site from the `standard` profile. It enables the extension and every `drupal/*` module and theme in the `suggest` section of `composer.json`. To install from another profile, set the `DRUPAL_PROFILE` environment variable.
 
-The website is served at `http://localhost:8000`, or at the first free port up to 8099 when another process uses 8000, as described below, and the `start` command prints the URL. The hostname can be changed by setting the `WEBSERVER_HOST` environment variable.
+The start command serves the site on `localhost` and prints its URL. To serve the site on another host name, set the `WEBSERVER_HOST` environment variable.
 
-The `WEBSERVER_PORT` is resolved with the following precedence:
+The start command resolves the port, `WEBSERVER_PORT`, in this order:
 
-1. **`WEBSERVER_PORT` exported in the shell** - used as-is. Useful for one-off runs: prefix a command with `WEBSERVER_PORT=9000`.
-2. **`WEBSERVER_PORT` line in the project-root `.env` file** - used as-is. The `start` script does not modify `.env` when this entry is already present, so the same port is reused across `start`, `stop`, `provision`, `drush` and `login` commands.
-3. **Neither is set** - the `start` script discovers the first free port in the range `8000-8099` and writes it to `.env` as `WEBSERVER_PORT=NNNN`. Subsequent commands read this value from `.env`.
+1. **`WEBSERVER_PORT` exported in the shell** - used as is. For a one-off run, prefix a command with `WEBSERVER_PORT=9000`.
+2. **A `WEBSERVER_PORT` line in the `.env` file of the project root** - used as is. The start command leaves the line unchanged, so the `start`, `stop`, `provision`, `drush` and `login` commands all use the same port.
+3. **Neither** - the start command finds the first free port from 8000 to 8099 and writes it to `.env` as `WEBSERVER_PORT=NNNN`.
 
-To force re-discovery, delete `.env` (or just the `WEBSERVER_PORT` line in it) and re-run the `start` command.
+To pick a new port, delete the `WEBSERVER_PORT` line from `.env` and run the start command again.
 
-The `assemble`, `start` and `stop` commands only stop the webserver that serves the project's own `build/web`. When another process holds the port, such as the server of another project that recorded the same port, `assemble` and `stop` leave it running and `start` fails and names it. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
+The assemble, start and stop commands stop only the webserver that serves the `build/web` directory of this project. Another process on the port keeps running, such as the server of another project that recorded the same port. In that case, the start command fails and names the process. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-An SQLite database is created in `/tmp/site_druxt.sqlite` file. You can browse the contents of the created SQLite database using [DB Browser for SQLite](https://sqlitebrowser.org/).
-
-A one-time login link will be printed to the console.
+The site's database is the SQLite file `/tmp/site_druxt.sqlite`. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ### Step-debugging with XDebug
 
-PHP step-debugging is supported via [XDebug](https://xdebug.org/docs/install). Install the XDebug PHP extension on your host (`php -v` should mention `with Xdebug`), then toggle it on the development server:
+The development server can run with [XDebug](https://xdebug.org/docs/install) step-debugging. Install the XDebug PHP extension on your host first, so that `php -v` prints `with Xdebug`. Then restart the server with XDebug turned on or off:
 
 ```bash
 make debug      # restart with XDebug enabled
 make start      # restart without XDebug
 ```
 
-`debug` is also available as `debug-on`, `xdebug` and `xdebug-on`, and `start` as `debug-off` and `xdebug-off`.
+The `debug` command has the aliases `debug-on`, `xdebug` and `xdebug-on`. The `start` command has the aliases `debug-off` and `xdebug-off`.
 
-The `debug` command probes the running PHP server's command line for `xdebug.mode=debug` and skips the restart if XDebug is already enabled.
+When the command line of the running server already holds `xdebug.mode=debug`, the `debug` command skips the restart.
 
-Code coverage stays on [pcov](https://github.com/krakjoe/pcov) because the XDebug settings apply only to the development server, not to the test commands.
+The XDebug settings apply only to the development server, so the tests still collect code coverage with [pcov](https://github.com/krakjoe/pcov).
 
-To start and stop debug sessions from the browser, install the Xdebug Helper extension: [Chrome](https://chromewebstore.google.com/detail/xdebug-helper-by-jetbrain/aoelhdemabeimdhedkidlnbkfhnhgnhm) / [Firefox](https://addons.mozilla.org/en-US/firefox/addon/xdebug-helper-by-jetbrains/).
+With XDebug on, every request starts a debug session, so a browser extension that sets the XDebug trigger has no effect. To skip debugging, stop listening in your IDE.
 
 ## Coding standards
 
-The codebase is checked using multiple tools:
-- PHP code standards checking against `Drupal`, `DrupalPractice`, `DrevOps` and `PHPCompatibility` standards.
-- PHP code static analysis with PHPStan.
-- PHP deprecated code analysis and auto-fixing with Drupal Rector.
-- JavaScript code analysis with ESLint.
-- CSS code analysis with Stylelint.
+The following tools check the codebase, each with its configuration file in the root of the project:
+- PHPCS checks PHP code against the `Drupal` and `DrupalPractice` standards. The Drupal.org pipeline reads `phpcs.xml` without this project's development dependencies, so it cannot load the `DrevOps` and `PHPCompatibility` standards, and `phpcs.xml` does not enable them.
+- PHPStan analyzes PHP code statically.
+- Drupal Rector finds deprecated PHP code and fixes it.
+- ESLint checks JavaScript code.
+- Stylelint checks CSS code.
+- CSpell checks the spelling.
 
-The configuration files for these tools are located in the root of the codebase.
-
-Run all checks with:
+To run every check:
 
 ```bash
 make lint
@@ -137,7 +149,7 @@ make lint
 
 ### Fixing coding standards issues
 
-To fix coding standards issues automatically, run the same tools with the `--fix` option (for the tools that support it):
+To fix the issues that have an automatic fix, run the fixers:
 
 ```bash
 make lint-fix
@@ -145,15 +157,15 @@ make lint-fix
 
 ## Testing
 
-Run the tests for this extension with:
+To run every test:
 
 ```bash
 make test
 ```
 
-The tests are located in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file `web/core/tests/bootstrap.php` to bootstrap the Drupal environment before running the tests.
+The PHPUnit tests live in the `tests/src` directory. The `phpunit.xml` file configures PHPUnit to run the tests, and `phpunit.d10.xml` replaces it in a Drupal 10 build. Both use Drupal core's bootstrap file, `web/core/tests/bootstrap.php`, to boot Drupal before the tests run.
 
-Each test suite can also be run on its own:
+To run 1 test suite:
 
 ```bash
 make test-unit                    # Run Unit tests
@@ -163,7 +175,7 @@ make test-functional              # Run Functional tests
 
 ### Running specific tests
 
-You can run specific tests by passing a path to the test file or PHPUnit CLI option (`--filter`, `--group`, etc.) to the test commands. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
+To run some of the tests, pass a test file path or a PHPUnit option, such as `--filter` or `--group`, to a test command. PHPUnit runs inside `build`, so a test path starts at the extension's symlink in the assembled site:
 
 ```bash
 make test-unit web/modules/custom/druxt/tests/src/Unit/MyUnitTest.php
@@ -171,9 +183,9 @@ make test-unit -- --group=wip
 make test-unit -- --filter=MyUnitTest::testSomething
 ```
 
-Put `--` before the arguments when they include an option, since `make` reads an option on its command line as its own. An argument can't hold a space or name a `make` target, such as `test`, unless it's an option value joined with `=`, as in `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so repeat an option with a space instead, as in `--group wip --group slow`.
+With `make`, put `--` before arguments that include an option, because `make` reads an option on its command line as its own. An argument can hold a space or name a `make` target, such as `test`, only as an option value joined with `=`: `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so to repeat an option, separate it from each value with a space: `--group wip --group slow`.
 
-You may also run tests using the `phpunit` command directly:
+To run PHPUnit directly, run it from `build`:
 
 ```bash
 cd build

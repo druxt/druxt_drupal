@@ -115,7 +115,7 @@ Run each tool through its `make` wrapper, never the binary directly:
 ## Code Quality Tools
 
 - **CSpell**: Spell checking across the codebase (config at `.cspell.json`)
-- **PHPCS**: Drupal, DrupalPractice, DrevOps and PHPCompatibility standards
+- **PHPCS**: Drupal and DrupalPractice standards (DrupalCI reads `phpcs.xml` without the dev dependencies, so the DrevOps and PHPCompatibility standards are left out)
 - **PHPStan**: Static analysis with Drupal extensions
 - **Rector**: Automated refactoring and deprecation fixes
 - **ESLint**: JavaScript linting with Prettier formatting (config at `.eslintrc.json`)
