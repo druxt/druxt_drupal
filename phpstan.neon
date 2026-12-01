@@ -58,4 +58,15 @@ parameters:
         - '*/tests/*'
       reportUnmatched: false
 
+    -
+      # The hook attributes arrived in Drupal 11.1 and the requirements one in
+      # 11.3. Only core reads them, by reflection, and Drupal 10 never does, so
+      # it calls the procedural hooks instead. Named one by one, so an unknown
+      # attribute is still reported.
+      messages:
+        - '#^Attribute class Drupal\\Core\\Hook\\Attribute\\Hook does not exist\.$#'
+        - '#^Attribute class Drupal\\Core\\Hook\\Attribute\\LegacyHook does not exist\.$#'
+        - '#^Attribute class Drupal\\Core\\Hook\\Attribute\\LegacyRequirementsHook does not exist\.$#'
+      reportUnmatched: false
+
   reportUnmatchedIgnoredErrors: false

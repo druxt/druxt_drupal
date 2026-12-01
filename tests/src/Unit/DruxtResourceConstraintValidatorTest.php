@@ -32,6 +32,9 @@ class DruxtResourceConstraintValidatorTest extends UnitTestCase {
     );
 
     $this->expectException(UnexpectedTypeException::class);
+    // Symfony 8.1 deprecates validate() for validateInContext(), which Symfony
+    // 6 and 7 lack. The validator still implements validate(), as core's do.
+    // @phpstan-ignore method.deprecated
     $validator->validate('view--view', new NotBlank());
   }
 

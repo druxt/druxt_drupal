@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\druxt_resources_test\Hook;
 
 use Drupal\Core\Hook\Attribute\Hook;
@@ -11,6 +13,9 @@ class DruxtResourcesTestHooks {
 
   /**
    * Implements hook_druxt_resources_alter().
+   *
+   * @param string[] $resources
+   *   The resource type ids Druxt exposes.
    */
   #[Hook('druxt_resources_alter')]
   public function druxtResourcesAlter(array &$resources): void {
@@ -18,9 +23,7 @@ class DruxtResourcesTestHooks {
     // code review is the gate there rather than a checkbox.
     $resources[] = 'user--user';
     // A module may also take one away.
-    $resources = array_values(array_diff($resources, [
-      'view--view',
-    ]));
+    $resources = array_values(array_diff($resources, ['view--view']));
   }
 
 }
