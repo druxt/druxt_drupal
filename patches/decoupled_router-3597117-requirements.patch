@@ -1,0 +1,106 @@
+Drupal 12 support for the decoupled_router requirements hooks.
+
+The requirements files of https://www.drupal.org/i/3597117 at
+26edb01d8748c8dfd1612742bc0a7c881ad602d5, without the test changes,
+so it applies to the 2.0.7 dist.
+
+diff --git a/decoupled_router.install b/decoupled_router.install
+index 5ae1aad..9f61385 100644
+--- a/decoupled_router.install
++++ b/decoupled_router.install
+@@ -9,14 +9,29 @@ declare(strict_types=1);
+ 
+ use Drupal\Component\Utility\DeprecationHelper;
+ use Drupal\Core\Extension\Requirement\RequirementSeverity;
++use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+ 
+ /**
+  * Implements hook_requirements().
++ *
++ * For Drupal 10 and 11.1. Newer core uses RequirementsHooks and the
++ * DecoupledRouterRequirements install class instead.
+  */
++#[LegacyRequirementsHook]
+ function decoupled_router_requirements($phase): array {
++  return _decoupled_router_redirect_requirements();
++}
++
++/**
++ * Checks the Redirect version for every requirements phase.
++ *
++ * Core also runs this before the module is installed, so it uses core
++ * services only.
++ */
++function _decoupled_router_redirect_requirements(): array {
+   $requirements = [];
+   if (\Drupal::moduleHandler()->moduleExists('redirect')) {
+-    $version = \Drupal::service('extension.list.module')->get('redirect')->info['version'];
++    $version = \Drupal::service('extension.list.module')->get('redirect')->info['version'] ?? NULL;
+     if ($version !== NULL) {
+       if (str_starts_with($version, '8.x-')) {
+         $version = substr($version, 4);
+diff --git a/src/Hook/RequirementsHooks.php b/src/Hook/RequirementsHooks.php
+new file mode 100644
+index 0000000..03c5771
+--- /dev/null
++++ b/src/Hook/RequirementsHooks.php
+@@ -0,0 +1,32 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\decoupled_router\Hook;
++
++use Drupal\Core\Hook\Attribute\Hook;
++
++/**
++ * Requirements hook implementations.
++ *
++ * Core loads every .install file before it invokes these hooks.
++ */
++class RequirementsHooks {
++
++  /**
++   * Implements hook_runtime_requirements().
++   */
++  #[Hook('runtime_requirements')]
++  public function runtimeRequirements(): array {
++    return _decoupled_router_redirect_requirements();
++  }
++
++  /**
++   * Implements hook_update_requirements().
++   */
++  #[Hook('update_requirements')]
++  public function updateRequirements(): array {
++    return _decoupled_router_redirect_requirements();
++  }
++
++}
+diff --git a/src/Install/Requirements/DecoupledRouterRequirements.php b/src/Install/Requirements/DecoupledRouterRequirements.php
+new file mode 100644
+index 0000000..075b984
+--- /dev/null
++++ b/src/Install/Requirements/DecoupledRouterRequirements.php
+@@ -0,0 +1,21 @@
++<?php
++
++declare(strict_types=1);
++
++namespace Drupal\decoupled_router\Install\Requirements;
++
++use Drupal\Core\Extension\InstallRequirementsInterface;
++
++/**
++ * Install time requirements for decoupled_router.
++ */
++class DecoupledRouterRequirements implements InstallRequirementsInterface {
++
++  /**
++   * {@inheritdoc}
++   */
++  public static function getRequirements(): array {
++    return _decoupled_router_redirect_requirements();
++  }
++
++}

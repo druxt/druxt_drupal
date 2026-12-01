@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Hook\Attribute\LegacyHook;
 use Drupal\druxt\Hook\DruxtHooks;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
@@ -176,7 +177,7 @@ function druxt_access_check(AccountInterface $account) {
  * Implements hook_entity_access().
  */
 #[LegacyHook]
-function druxt_entity_access(EntityInterface $entity, string $operation, AccountInterface $account) {
+function druxt_entity_access(EntityInterface $entity, string $operation, AccountInterface $account): AccessResult {
   return \Drupal::service(DruxtHooks::class)->entityAccess($entity, $operation, $account);
 }
 

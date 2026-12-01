@@ -29,5 +29,20 @@ variables:
   _PHPUNIT_EXTRA: '--configuration=phpunit.gitlab-ci.xml'
   _CSPELL_WORDS: 'addtogroup, Nuxt, nuxt, druxt, Fieldable, cloudflared, pushd, popd, phpcbf, phpcs, phpstan, rector, drush, pcov, langcode, preflighted, safelisted, simpleset, twigcsfixer, ddev, lando, drevops, skrypnyk, normalise, initialisation, initialised, langid, multisite, analyse, synchronisation'
   OPT_IN_TEST_NEXT_MINOR: '1'
-  OPT_IN_TEST_NEXT_MAJOR: '0'
+  OPT_IN_TEST_NEXT_MAJOR: '1'
+  _AUTORUN_NEXT_MAJOR: 'push-and-mr'
   OPT_IN_TEST_MAX_PHP: '1'
+  # The next-major jobs install these before they declare Drupal 12. Their
+  # code uses nothing 12.0.0 removes. Only their constraints lag.
+  _LENIENT_ALLOW_LIST: 'decoupled_router,jsonapi_menu_items,jsonapi_views,jsonapi_resources'
+
+# Drupal 12 has no core contact module. The contact path translator and its
+# kernel test need the contrib one, which installs on core 11.4 and later only.
+# Decoupled Router 2.0.7 also breaks module installs on Drupal 12, so the job
+# applies the fix from https://www.drupal.org/i/3597117 until a release has it.
+composer (next major):
+  variables:
+    _COMPOSER_PATCHES_FILE: patches/drupal-12.json
+  script:
+    - !reference [.composer-base, script]
+    - composer require --dev --with-all-dependencies drupal/contact
