@@ -47,9 +47,15 @@ parameters:
     -
       # PHP resolves attribute classes lazily and PHPUnit 9.6 reads doc-comment
       # metadata, so these are inert rather than broken on a Drupal 10 build.
-      # Rector writes them from the Drupal 11 set.
+      # Rector writes them from the Drupal 11 set. Named one by one, so an
+      # unknown attribute is still reported.
       messages:
-        - '#^Attribute class PHPUnit\\Framework\\Attributes\\.+ does not exist\.$#'
+        - '#^Attribute class PHPUnit\\Framework\\Attributes\\CoversClass does not exist\.$#'
+        - '#^Attribute class PHPUnit\\Framework\\Attributes\\DataProvider does not exist\.$#'
+        - '#^Attribute class PHPUnit\\Framework\\Attributes\\Group does not exist\.$#'
+        - '#^Attribute class PHPUnit\\Framework\\Attributes\\RunTestsInSeparateProcesses does not exist\.$#'
+      paths:
+        - '*/tests/*'
       reportUnmatched: false
 
   reportUnmatchedIgnoredErrors: false

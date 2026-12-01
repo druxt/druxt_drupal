@@ -2,24 +2,29 @@ name: Draft release notes
 
 on:
   push:
-    tags:
-      - '*'
     branches:
-      - 1.2.x
+      # The branch the next release is cut from.
+      - 1.3.x
 
-permissions:
-  contents: read
+permissions: {}
+
+# Overlapping runs can each create a draft, so runs queue instead. 'queue: max'
+# keeps every waiting run, where the default queue cancels all but the newest.
+concurrency:
+  group: release-drafter
+  cancel-in-progress: false
+  queue: max
 
 jobs:
   release-drafter:
     permissions:
-      contents: write
-      pull-requests: write
+      contents: write # Create and update the draft release.
+      pull-requests: read # List the merged pull requests for the notes.
 
     runs-on: ubuntu-26.04
 
     steps:
       - name: Draft release notes
-        uses: release-drafter/release-drafter@72967cdc98ddd3160f1fc3dff619de365e137dd0 # v7
+        uses: release-drafter/release-drafter@d1a19e60e81a7e650d00a7de9277f87e439117ea # v7
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

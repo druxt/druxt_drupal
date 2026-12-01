@@ -1,5 +1,17 @@
 SHELL=/bin/bash
 
+# Windows has no '/bin/bash', so make there finds 'bash' on PATH, such as
+# the one Git for Windows installs, instead of running recipes in 'cmd.exe'.
+# Make on Windows runs a recipe line without shell characters directly,
+# which cannot execute the 'vendor/bin' scripts, so PHP runs them there.
+ifeq ($(OS),Windows_NT)
+SHELL := bash.exe
+TOOLING := php vendor/bin
+else
+TOOLING := vendor/bin
+endif
+unexport TOOLING
+
 # Load variables from .env if present and export them to recipe shells. The
 # leading '-' on -include suppresses errors when the file does not exist.
 # Each .env variable that the shell sets to a non-empty value is made
@@ -16,8 +28,8 @@ endif
 
 # Resolve the site URL through the shared `eddy-info` resolver so `drush`
 # reports the same tunnel-aware URL as start, provision, login, and info
-# (see resolve_site_url()). Lazy `=` so the probe runs only when the recipes
-# that expand it are invoked.
+# (see resolve_site_url() in vendor/drevops/eddy-tooling/src/helpers.php).
+# Lazy `=` so the probe runs only when the recipes that expand it are invoked.
 DRUSH = build/vendor/bin/drush -l "$(shell vendor/bin/eddy-info site-url)"
 # Recipes expand $(DRUSH) themselves. Exported, it would run the probe for
 # every recipe, including the one that installs the tooling.
@@ -28,9 +40,10 @@ unexport DRUSH
 # test*` runs against the same base URL, database, and browser-output
 # directory as `ahoy test*`. The webserver host and port fall back to their
 # defaults only inside the URL: an exported default port would stop `start`
-# from discovering a free one.
+# from discovering a free one. The URL names 127.0.0.1 for a server bound to
+# 0.0.0.0, because Windows refuses a connection to 0.0.0.0.
 EXTENSION_NAME = $(shell basename -s .info.yml -- ./*.info.yml)
-SIMPLETEST_BASE_URL = http://$(or $(WEBSERVER_HOST),localhost):$(or $(WEBSERVER_PORT),8000)
+SIMPLETEST_BASE_URL = http://$(patsubst 0.0.0.0,127.0.0.1,$(or $(WEBSERVER_HOST),localhost)):$(or $(WEBSERVER_PORT),8000)
 SIMPLETEST_DB = sqlite://localhost/drupal_test_$(EXTENSION_NAME).sqlite
 BROWSERTEST_OUTPUT_DIRECTORY = $(CURDIR)/.logs/browser_output
 
@@ -68,7 +81,6 @@ help:
 # `reset`, which still cleans up when the install fails. Progress goes to
 # stderr, so a captured target output holds only the target's own.
 assemble build debug drush info login provision start stop: tooling
-test: tooling
 
 tooling:
 	@./scripts/eddy-tooling >&2
@@ -79,16 +91,16 @@ build:
 	$(MAKE) provision
 
 assemble:
-	vendor/bin/eddy-assemble
+	$(TOOLING)/eddy-assemble
 
 start:
-	vendor/bin/eddy-start
+	$(TOOLING)/eddy-start
 
 stop:
-	vendor/bin/eddy-stop
+	$(TOOLING)/eddy-stop
 
 info:
-	@vendor/bin/eddy-info
+	@$(TOOLING)/eddy-info
 
 # Enable PHP XDebug step-debugging by restarting the PHP server with
 # `-d xdebug.mode=debug -d xdebug.start_with_request=yes`. State is
@@ -118,10 +130,10 @@ drush:
 	$(DRUSH) $(RUN_ARGS)
 
 login:
-	@vendor/bin/eddy-login
+	@$(TOOLING)/eddy-login
 
 provision:
-	vendor/bin/eddy-provision
+	$(TOOLING)/eddy-provision
 
 lint:
 	$(call title,Running PHPCS)
@@ -144,9 +156,7 @@ lint-fix:
 	$(call title,Running ESLint)
 	pushd "build" >/dev/null || exit 1 && ([ ! -d node_modules ] || npm run lint-fix) && popd >/dev/null || exit 1
 
-# The test targets that pass their arguments to PHPUnit. The list is split
-# across the same DEV_* markers as `TARGETS` so a stripped feature leaves no
-# dangling entry.
+# The test targets that pass their arguments to PHPUnit.
 TEST_TARGETS := test
 TEST_TARGETS += test-unit test-kernel test-functional
 
