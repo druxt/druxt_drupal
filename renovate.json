@@ -1,8 +1,17 @@
 {
     "extends": ["config:recommended"],
-    "automerge": true,
+    "automerge": false,
     "rangeStrategy": "bump",
-    "dependencyDashboard": true,
+    "minimumReleaseAge": "7 days",
+    "minimumReleaseAgePackageManagerSync": true,
+    "internalChecksFilter": "strict",
+    "lockFileMaintenance": {
+        "enabled": true,
+        "automerge": false
+    },
+    "dependencyDashboard": {
+        "enabled": true
+    },
     "pinDigests": true,
     "branchPrefix": "deps/",
     "enabledManagers": ["github-actions", "npm"],
@@ -21,6 +30,13 @@
             "matchPackageNames": ["*"],
             "groupName": "all dependencies",
             "groupSlug": "all"
+        },
+        {
+            "matchManagers": ["npm"],
+            "matchDepTypes": ["dependencies"],
+            "groupName": "runtime dependencies",
+            "groupSlug": "runtime",
+            "automerge": false
         }
     ]
 }
