@@ -6,6 +6,7 @@ namespace Drupal\Tests\druxt\Kernel;
 
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Routing\RouteObjectInterface;
@@ -159,6 +160,31 @@ class DruxtHooksKernelTest extends KernelTestBase {
     // The answer comes from the list, so it must change when the list does.
     $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
     $this->assertContains('config:druxt.settings', $access->getCacheTags());
+  }
+
+  /**
+   * Tests that the access answers vary by the account's permissions.
+   *
+   * Both hooks ask whether the account has 'access druxt resources'. Without
+   * the context, an answer cached for one account is given to another that
+   * has a different set of permissions.
+   */
+  public function testAccessVariesByPermissions(): void {
+    $this->setRoute($this->jsonApiRoute($this->presentResource()));
+    $entity_type = \Drupal::entityTypeManager()->getDefinition('user');
+    $entity = $this->createStub(EntityInterface::class);
+
+    foreach ([TRUE, FALSE] as $has_permission) {
+      $access = druxt_entity_access($entity, 'view', $this->account($has_permission));
+      $this->assertSame($has_permission, $access->isAllowed());
+      $this->assertContains('user.permissions', $access->getCacheContexts());
+    }
+
+    $result = druxt_jsonapi_entity_filter_access($entity_type, $this->account(TRUE));
+    $this->assertIsArray($result);
+    $access = $result[self::AMONG_ALL];
+    $this->assertInstanceOf(CacheableDependencyInterface::class, $access);
+    $this->assertContains('user.permissions', $access->getCacheContexts());
   }
 
   /**

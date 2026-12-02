@@ -36,8 +36,11 @@ class DruxtHooks {
 
     // The answer was read from the resource list, so anything that caches it
     // has to be invalidated when that list changes. While the list was
-    // hardcoded there was nothing to depend on.
-    return $access->addCacheableDependency($this->configFactory->get('druxt.settings'));
+    // hardcoded there was nothing to depend on. It also depends on whether
+    // the account has the Druxt permission.
+    return $access
+      ->cachePerPermissions()
+      ->addCacheableDependency($this->configFactory->get('druxt.settings'));
   }
 
   /**
@@ -67,6 +70,7 @@ class DruxtHooks {
     $jsonapi_filter = DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.3.0', fn(): string => JsonApiFilter::AMONG_ALL, fn() => JSONAPI_FILTER_AMONG_ALL);
     return [
       $jsonapi_filter => AccessResult::allowed()
+        ->cachePerPermissions()
         ->addCacheableDependency($this->configFactory->get('druxt.settings')),
     ];
   }
