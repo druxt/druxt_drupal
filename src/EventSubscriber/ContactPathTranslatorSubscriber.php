@@ -56,7 +56,11 @@ class ContactPathTranslatorSubscriber extends RouterPathTranslatorSubscriber {
     $config = $this->configFactory->get('contact.settings');
     $entity_type_manager = $this->container->get('entity_type.manager');
     $contact_storage = $entity_type_manager->getStorage('contact_form');
+    /** @var \Drupal\Core\Config\Entity\ConfigEntityInterface|null $contact_form */
     $contact_form = $contact_storage->load($config->get('default_form'));
+    if (!$contact_form) {
+      return;
+    }
 
     $route_name = $match_info[RouteObjectInterface::ROUTE_NAME];
     $resolved_url = Url::fromRoute($route_name, [], ['absolute' => TRUE])->toString(TRUE);

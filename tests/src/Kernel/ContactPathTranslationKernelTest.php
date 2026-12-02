@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\druxt\Kernel;
 
-use Drupal\contact\Entity\ContactForm;
 use Drupal\decoupled_router\PathTranslatorEvent;
 use Drupal\KernelTests\KernelTestBase;
 use PHPUnit\Framework\Attributes\Group;
@@ -50,7 +49,9 @@ class ContactPathTranslationKernelTest extends KernelTestBase {
     $this->installEntitySchema('path_alias');
     $this->installConfig(['system', 'contact']);
 
-    ContactForm::create(['id' => 'feedback', 'label' => 'Feedback'])->save();
+    $this->container->get('entity_type.manager')->getStorage('contact_form')
+      ->create(['id' => 'feedback', 'label' => 'Feedback'])
+      ->save();
     \Drupal::configFactory()->getEditable('contact.settings')->set('default_form', 'feedback')->save();
 
     \Drupal::service('router.builder')->rebuild();
@@ -96,6 +97,18 @@ class ContactPathTranslationKernelTest extends KernelTestBase {
     $result = $this->translatePath('/user/login');
 
     // Not a contact.site_page route, so the subscriber returns early.
+    $this->assertSame(404, $result['status']);
+  }
+
+  /**
+   * Tests that a missing default form leaves the response alone.
+   */
+  public function testMissingDefaultForm(): void {
+    \Drupal::configFactory()->getEditable('contact.settings')->set('default_form', 'missing')->save();
+
+    $result = $this->translatePath('/contact');
+
+    // There is no form to describe, so the subscriber does not answer.
     $this->assertSame(404, $result['status']);
   }
 

@@ -128,6 +128,7 @@ Run each tool through its `make` wrapper, never the binary directly:
 - **Matrix testing**:
   - Drupal 10 on PHP 8.3-8.4
   - Drupal 11 on PHP 8.3-8.5
+  - Drupal 12 on PHP 8.5
 
 ## Important Notes
 

@@ -12,10 +12,13 @@ use Drupal\Core\Routing\RouteObjectInterface;
 use Drupal\Core\Routing\UrlGeneratorInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\druxt\Hook\DruxtHooks;
+use Drupal\druxt\Plugin\Condition\DruxtRequestPath;
 use Drupal\jsonapi\ResourceType\ResourceType;
 use Drupal\jsonapi\ResourceType\ResourceTypeRepositoryInterface;
 use Drupal\jsonapi\Routing\Routes;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\system\Plugin\Condition\RequestPath;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -231,20 +234,74 @@ class DruxtHooksKernelTest extends KernelTestBase {
   /**
    * Tests that installing the module also says what is wrong.
    */
-  public function testInstallPhaseAddsWarning(): void {
+  public function testInstallAddsWarning(): void {
     $this->stubUrlGenerator();
 
     $this->setResourceType(NULL);
-    druxt_requirements('install');
+    druxt_install();
     $messages = \Drupal::messenger()->deleteByType('warning');
     $this->assertCount(1, $messages);
     $this->assertStringContainsString('are missing', (string) $messages[0]);
 
     $this->setResourceType($this->internalResourceType());
-    druxt_requirements('install');
+    druxt_install();
     $messages = \Drupal::messenger()->deleteByType('warning');
     $this->assertCount(1, $messages);
     $this->assertStringContainsString('are disabled', (string) $messages[0]);
+  }
+
+  /**
+   * Tests that installing the module says nothing when all is well.
+   */
+  public function testInstallWithoutProblemsAddsNoWarning(): void {
+    druxt_install();
+
+    $this->assertEmpty(\Drupal::messenger()->messagesByType('warning'));
+  }
+
+  /**
+   * Tests that the install phase checks nothing.
+   *
+   * Drupal 12 has no install phase for hook_requirements(), so the warning
+   * comes from druxt_install() on every core instead.
+   */
+  public function testInstallPhaseChecksNothing(): void {
+    $this->setResourceType(NULL);
+
+    $this->assertSame([], druxt_requirements('install'));
+    $this->assertEmpty(\Drupal::messenger()->messagesByType('warning'));
+  }
+
+  /**
+   * Tests that the status report hooks give the same report.
+   */
+  public function testRuntimeAndUpdateRequirementsHooks(): void {
+    $this->setResourceType(NULL);
+    $hooks = $this->container->get(DruxtHooks::class);
+
+    $this->assertArrayHasKey('druxt_resources_missing', $hooks->runtimeRequirements());
+    $this->assertArrayHasKey('druxt_resources_missing', $hooks->updateRequirements());
+    $this->assertEmpty(\Drupal::messenger()->messagesByType('warning'));
+  }
+
+  /**
+   * Tests that Drupal 11.3 and later do not call the procedural hook.
+   *
+   * On Drupal 12, a registered hook_requirements() breaks a module install
+   * from the Extend form, because the install file is not loaded.
+   */
+  public function testProceduralRequirementsHookIsLegacy(): void {
+    if (version_compare(\Drupal::VERSION, '11.3', '<')) {
+      $this->markTestSkipped('Drupal before 11.3 calls the procedural hook.');
+    }
+
+    // Listing the hook resolves every module's implementation. Released
+    // decoupled_router still registers its procedural hook, so its install
+    // file has to be loaded first.
+    \Drupal::moduleHandler()->loadInclude('decoupled_router', 'install');
+
+    $this->assertFalse(\Drupal::moduleHandler()->hasImplementations('requirements', 'druxt'));
+    $this->assertTrue(\Drupal::moduleHandler()->hasImplementations('runtime_requirements', 'druxt'));
   }
 
   /**
@@ -291,6 +348,23 @@ class DruxtHooksKernelTest extends KernelTestBase {
     druxt_update_10301();
 
     $this->assertSame($expected, $this->config('druxt.settings')->get('resources'));
+  }
+
+  /**
+   * Tests that the request path condition is replaced with Druxt's own.
+   */
+  public function testConditionInfoAlter(): void {
+    $info = [
+      'request_path' => [
+        'class' => RequestPath::class,
+        'provider' => 'system',
+      ],
+    ];
+
+    druxt_condition_info_alter($info);
+
+    $this->assertSame(DruxtRequestPath::class, $info['request_path']['class']);
+    $this->assertSame('druxt', $info['request_path']['provider']);
   }
 
   /**

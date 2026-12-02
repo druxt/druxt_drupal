@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Core\Extension\Requirement\RequirementSeverity;
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
 
@@ -24,14 +25,6 @@ use Drupal\Core\Url;
  *   Resource type ids, as they appear in a JSON:API route.
  */
 function druxt_required_resources(): array {
-  // hook_requirements() at the install phase is reached from the Extend form
-  // and from Drush, and both load druxt.install on its own without ever
-  // loading druxt.module. So the function that owns the list has to be pulled
-  // in here rather than assumed present.
-  if (!function_exists('druxt_resources')) {
-    require_once __DIR__ . '/druxt.module';
-  }
-
   return druxt_resources();
 }
 
@@ -40,13 +33,38 @@ function druxt_required_resources(): array {
  */
 function druxt_install(): void {
   druxt_ensure_entity_view_displays();
+
+  // Say straight away what the status report will say. This used to run in
+  // the install phase of hook_requirements(), which Drupal 12 removes. Here
+  // the module and its configuration are in place, so the check sees the
+  // resource list the site will use.
+  $requirements = druxt_requirements('runtime');
+  if (isset($requirements['druxt_resources_missing'])) {
+    \Drupal::messenger()->addWarning(t('Some required JSON:API resources are missing which may prevent a Druxt frontend from operating correctly. See the <a href=":status">Status report</a> for details.', [':status' => Url::fromRoute('system.status')->toString()]));
+  }
+  if (isset($requirements['druxt_resources_disabled'])) {
+    \Drupal::messenger()->addWarning(t('Some required JSON:API resources are disabled which may prevent a Druxt frontend from operating correctly. See the <a href=":status">Status report</a> for details.', [':status' => Url::fromRoute('system.status')->toString()]));
+  }
 }
 
 /**
  * Implements hook_requirements().
+ *
+ * Drupal 11.3 and later skip this function. They call the runtime and update
+ * hooks in DruxtHooks, which call it. Drupal 12 fails a module install from
+ * the Extend form when this function is registered as a hook, because only
+ * the module being installed has its install file loaded.
+ *
+ * There is nothing to check before the module is installed. The resource
+ * checks only ever warn, and druxt_install() warns once it is installed.
  */
+#[LegacyRequirementsHook]
 function druxt_requirements(string $phase): array {
   $requirements = [];
+
+  if ($phase === 'install') {
+    return $requirements;
+  }
 
   if (\Drupal::hasService('jsonapi.resource_type.repository')) {
     $module_handler = \Drupal::service('module_handler');
@@ -92,10 +110,6 @@ function druxt_requirements(string $phase): array {
 
     // Report missing resources.
     if (count($missing_resources)) {
-      if ($phase === 'install') {
-        \Drupal::messenger()->addWarning(t('Some required JSON:API resources are missing which may prevent a Druxt frontend from operating correctly. See the <a href=":status">Status report</a> for details.', [':status' => Url::fromRoute('system.status')->toString()]));
-      }
-
       $requirements['druxt_resources_missing'] = [
         'title' => t('Druxt JSON:API resources missing'),
         'value' => t('The following JSON:API resources are missing which may prevent a Druxt frontend from operating correctly:'),
@@ -104,16 +118,12 @@ function druxt_requirements(string $phase): array {
           '#items' => $missing_resources,
         ],
         // @phpstan-ignore class.notFound, class.notFound (Only core 11.2 and later have this class. DeprecationHelper does not call it on an older core.)
-        'severity' => DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.2.0', fn(): RequirementSeverity => RequirementSeverity::Warning, fn() => REQUIREMENT_WARNING),
+        'severity' => DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.2.0', fn(): RequirementSeverity => RequirementSeverity::Warning, fn(): int => \constant('REQUIREMENT_WARNING')),
       ];
     }
 
     // Report disabled resources.
     if (count($disabled_resources)) {
-      if ($phase === 'install') {
-        \Drupal::messenger()->addWarning(t('Some required JSON:API resources are disabled which may prevent a Druxt frontend from operating correctly. See the <a href=":status">Status report</a> for details.', [':status' => Url::fromRoute('system.status')->toString()]));
-      }
-
       $requirements['druxt_resources_disabled'] = [
         'title' => t('Druxt JSON:API resources disabled'),
         'value' => t('The following JSON:API resources are disabled which may prevent a Druxt frontend from operating correctly:'),
@@ -122,7 +132,7 @@ function druxt_requirements(string $phase): array {
           '#items' => $disabled_resources,
         ],
         // @phpstan-ignore class.notFound, class.notFound (Only core 11.2 and later have this class. DeprecationHelper does not call it on an older core.)
-        'severity' => DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.2.0', fn(): RequirementSeverity => RequirementSeverity::Warning, fn() => REQUIREMENT_WARNING),
+        'severity' => DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.2.0', fn(): RequirementSeverity => RequirementSeverity::Warning, fn(): int => \constant('REQUIREMENT_WARNING')),
       ];
     }
   }
