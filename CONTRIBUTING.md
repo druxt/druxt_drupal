@@ -9,6 +9,8 @@ This guide is for developers working on this extension. Follow it to build a loc
    - Composer
    - Node.js with npm, for the packages in `package.json`
    - Make
+
+   Or skip them and open the repository in its [dev container](https://eddy.drevops.com/development/dev-container), in Codespaces, DevPod or VS Code, which has them all.
 2. Clone this repository.
 3. Build the site:
 
@@ -112,7 +114,7 @@ To pick a new port, delete the `WEBSERVER_PORT` line from `.env` and run the sta
 
 The assemble, start and stop commands stop only the webserver that serves the `build/web` directory of this project. Another process on the port keeps running, such as the server of another project that recorded the same port. In that case, the start command fails and names the process. Stop that process, or set `WEBSERVER_PORT` in `.env` to a free port.
 
-The site's database is the SQLite file `/tmp/site_druxt.sqlite`. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
+The site's database is the SQLite file `/tmp/site_druxt.sqlite`, or `build/site_druxt.sqlite` on Windows. To browse its tables, open the file in [DB Browser for SQLite](https://sqlitebrowser.org/).
 
 ### Step-debugging with XDebug
 
@@ -185,9 +187,12 @@ make test-unit -- --filter=MyUnitTest::testSomething
 
 With `make`, put `--` before arguments that include an option, because `make` reads an option on its command line as its own. An argument can hold a space or name a `make` target, such as `test`, only as an option value joined with `=`: `--filter='my test'` or `--filter=test`. `make` keeps 1 value per option joined with `=`, so to repeat an option, separate it from each value with a space: `--group wip --group slow`.
 
-To run PHPUnit directly, run it from `build`:
+To run PHPUnit directly, run it from `build`. Functional tests request the site at `SIMPLETEST_BASE_URL`, which `phpunit.xml` sets to `http://localhost:8000`. The `start` command can pick another port, so export the URL of that port before `cd build`:
 
 ```bash
+export WEBSERVER_PORT="$(vendor/bin/eddy-info webserver-port)"
+export SIMPLETEST_BASE_URL="http://localhost:${WEBSERVER_PORT}"
+export BROWSERTEST_OUTPUT_DIRECTORY="$PWD/.logs/browser_output"
 cd build
 php -d pcov.directory=.. vendor/bin/phpunit \
   web/modules/custom/druxt/tests/src/Unit/MyUnitTest.php

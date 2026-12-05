@@ -4,6 +4,7 @@ AGENTS.md          export-ignore
 CLAUDE.md          export-ignore
 .claude            export-ignore
 .cspell.json       export-ignore
+.devcontainer      export-ignore
 .editorconfig      export-ignore
 .eslintignore      export-ignore
 .eslintrc.json     export-ignore
