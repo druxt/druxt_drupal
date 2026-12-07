@@ -76,6 +76,22 @@ The build resolves its dependencies for 1 PHP version: the `config.platform.php`
 
 Every other dependency installs its most stable release that supports that core and that PHP version. It installs a pre-release or a development branch only when no stable release fits. The build output lists every dependency from a development branch.
 
+### Drupal 12 builds
+
+Some dependencies don't declare Drupal 12 support yet, so a Drupal 12 build needs 3 extras:
+
+- The [`mglaman/composer-drupal-lenient`](https://github.com/mglaman/composer-drupal-lenient) plugin, installed globally. It lets Composer install the packages that `extra.drupal-lenient.allowed-list` in `composer.dev.json` names: `drupal/decoupled_router`, `drupal/jsonapi_menu_items` and `drupal/jsonapi_resources`.
+- `scripts/assemble-lenient.sh`, which runs at the end of every build. Lenient install leaves those packages' info files rejecting the core, so Drupal won't enable them. On Drupal 12 the script adds `^12` to the `core_version_requirement` of those packages only, as Drupal.org CI does for its next major jobs. On other cores it changes nothing.
+- The patches file `patches/drupal-12.json`. It applies the Decoupled Router fix from [#3597117](https://www.drupal.org/i/3597117). Without it, Drupal 12 fails to install any module from the Extend page.
+
+```bash
+composer global config --no-plugins allow-plugins.mglaman/composer-drupal-lenient true
+composer global require mglaman/composer-drupal-lenient
+COMPOSER_PATCHES_PATCHES_FILE=patches/drupal-12.json DRUPAL_VERSION=12 make build
+```
+
+The GitHub workflow does the same in its Drupal 12 jobs, and `.gitlab-ci.yml` in the Drupal.org next major jobs. Once JSON:API Menu Items, JSON:API Resources and Decoupled Router each have a release that supports Drupal 12, remove the allow list, `scripts/assemble-lenient.sh`, both patch files and those CI steps.
+
 ### Patching dependencies
 
 The build installs [`cweagans/composer-patches`](https://github.com/cweagans/composer-patches) 2.x and applies the patches declared in the `patches` section of `composer.dev.json` or `composer.json`. Keep local patch files in the `patches` directory and reference them from `composer.dev.json` by their path:

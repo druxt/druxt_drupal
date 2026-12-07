@@ -32,6 +32,13 @@
         }
     },
     "extra": {
+        "drupal-lenient": {
+            "allowed-list": [
+                "drupal/decoupled_router",
+                "drupal/jsonapi_menu_items",
+                "drupal/jsonapi_resources"
+            ]
+        },
         "eddy": {
             "drupal-version": "11",
             "version": "5.3.3"

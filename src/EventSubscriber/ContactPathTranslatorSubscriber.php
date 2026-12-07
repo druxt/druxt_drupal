@@ -54,9 +54,18 @@ class ContactPathTranslatorSubscriber extends RouterPathTranslatorSubscriber {
     }
 
     $config = $this->configFactory->get('contact.settings');
+    $response->addCacheableDependency($config);
     $entity_type_manager = $this->container->get('entity_type.manager');
     $contact_storage = $entity_type_manager->getStorage('contact_form');
+    /** @var \Drupal\Core\Config\Entity\ConfigEntityInterface|null $contact_form */
     $contact_form = $contact_storage->load($config->get('default_form'));
+    if (!$contact_form) {
+      // The answer changes when the missing form is created.
+      $response->addCacheableDependency(
+        (new CacheableMetadata())->setCacheTags($contact_storage->getEntityType()->getListCacheTags())
+      );
+      return;
+    }
 
     $route_name = $match_info[RouteObjectInterface::ROUTE_NAME];
     $resolved_url = Url::fromRoute($route_name, [], ['absolute' => TRUE])->toString(TRUE);

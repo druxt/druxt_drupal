@@ -7,9 +7,9 @@
 
 declare(strict_types=1);
 
-use Drupal\Component\Utility\DeprecationHelper;
-use Drupal\jsonapi\JsonApiFilter;
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\druxt\Hook\DruxtHooks;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
@@ -176,49 +176,33 @@ function druxt_access_check(AccountInterface $account) {
 /**
  * Implements hook_entity_access().
  */
-function druxt_entity_access(EntityInterface $entity, string $operation, AccountInterface $account) {
-  $access = druxt_access_check($account) ? AccessResult::allowed() : AccessResult::neutral();
-
-  // The answer was read from the resource list, so anything that caches it
-  // has to be invalidated when that list changes. While the list was
-  // hardcoded there was nothing to depend on.
-  return $access->addCacheableDependency(\Drupal::config('druxt.settings'));
+#[LegacyHook]
+function druxt_entity_access(EntityInterface $entity, string $operation, AccountInterface $account): AccessResult {
+  return \Drupal::service(DruxtHooks::class)->entityAccess($entity, $operation, $account);
 }
 
 /**
  * Implements hook_entity_bundle_create().
  */
+#[LegacyHook]
 function druxt_entity_bundle_create(string $entity_type_id, string $bundle): void {
-  if (\Drupal::isConfigSyncing()) {
-    return;
-  }
-  druxt_ensure_entity_view_display($entity_type_id, $bundle);
+  \Drupal::service(DruxtHooks::class)->entityBundleCreate($entity_type_id, $bundle);
 }
 
 /**
  * Implements hook_jsonapi_entity_filter_access().
  */
+#[LegacyHook]
 function druxt_jsonapi_entity_filter_access(EntityTypeInterface $entity_type, AccountInterface $account): ?array {
-  if (!druxt_access_check($account)) {
-    return NULL;
-  }
-
-  // @phpstan-ignore class.notFound (Only core 11.3 and later have this class. DeprecationHelper does not call it on an older core.)
-  $jsonapi_filter = DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '11.3.0', fn(): string => JsonApiFilter::AMONG_ALL, fn() => JSONAPI_FILTER_AMONG_ALL);
-  return [
-    $jsonapi_filter => AccessResult::allowed()
-      ->addCacheableDependency(\Drupal::config('druxt.settings')),
-  ];
+  return \Drupal::service(DruxtHooks::class)->jsonapiEntityFilterAccess($entity_type, $account);
 }
 
 /**
  * Implements hook_condition_info_alter().
  */
+#[LegacyHook]
 function druxt_condition_info_alter(array &$info): void {
-  // Use custom 'request_path' plugin to allow setting of the path from DruxtJS
-  // frontend.
-  $info['request_path']['class'] = 'Drupal\druxt\Plugin\Condition\DruxtRequestPath';
-  $info['request_path']['provider'] = 'druxt';
+  \Drupal::service(DruxtHooks::class)->conditionInfoAlter($info);
 }
 
 /**

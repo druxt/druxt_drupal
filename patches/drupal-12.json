@@ -1,0 +1,7 @@
+{
+    "patches": {
+        "drupal/decoupled_router": {
+            "Drupal 12: requirements hooks, https://www.drupal.org/i/3597117": "patches/decoupled_router-3597117-requirements.patch"
+        }
+    }
+}
